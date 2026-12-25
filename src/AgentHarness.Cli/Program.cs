@@ -82,8 +82,20 @@ catch (OperationCanceledException)
 
 async Task<int> RunWithToolsAsync(IModelProvider provider, string userPrompt)
 {
+    var baseDirectory = Directory.GetCurrentDirectory();
     var registry = new ToolRegistry();
-    registry.Register(new ReadFileTool(Directory.GetCurrentDirectory()));
+    foreach (var tool in new ITool[]
+             {
+                 new ReadFileTool(baseDirectory),
+                 new ListDirectoryTool(baseDirectory),
+                 new SearchFilesTool(baseDirectory),
+                 new WriteFileTool(baseDirectory),
+                 new ApplyPatchTool(baseDirectory)
+             })
+    {
+        registry.Register(tool);
+    }
+
     var runtime = new AgentRuntime(provider, registry);
 
     logger.LogInformation("Tool registrati: {Tools}", string.Join(", ", registry.GetTools().Select(tool => tool.Name)));

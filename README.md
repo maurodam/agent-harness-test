@@ -36,7 +36,7 @@ AgentHarness/
 1. **Comunicazione con il modello** ✅ (vedi `docs/lab01.md`)
 2. **Tool calling** ✅ (`ToolRegistry` + `ReadFileTool`, vedi `docs/lab02.md`)
 3. **Agent loop** ✅ (iterazioni multiple fino al completamento, vedi `docs/lab03.md`)
-4. Strumenti di sviluppo (read/search/write file nel workspace)
+4. **Strumenti di sviluppo** ✅ (read/list/search/write/patch file, vedi `docs/lab04.md`)
 5. Permessi e sicurezza (workspace restrict, approvazioni umane, protezioni)
 6. Contesto e persistenza (`ContextManager`, `StateManager`)
 7. Osservabilità (logging strutturato JSONL, metriche, costi)
@@ -102,3 +102,13 @@ AGENT_MAX_ITERATIONS=1 dotnet run --project src/AgentHarness.Cli -- --tools "leg
 ```
 
 Dettagli: [docs/lab03.md](docs/lab03.md).
+
+## Laboratorio 4 — Strumenti di sviluppo
+
+Cinque tool sul workspace: `read_file`, `list_directory`, `search_files` (wildcard), `write_file`, `apply_patch` (sostituzione esatta con occorrenza unica).
+
+```bash
+dotnet run --project src/AgentHarness.Cli -- --tools "elenca i file .cs e scrivi un file demo"
+```
+
+Dettagli: [docs/lab04.md](docs/lab04.md).

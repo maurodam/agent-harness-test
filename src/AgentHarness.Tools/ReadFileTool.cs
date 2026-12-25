@@ -3,9 +3,9 @@ using AgentHarness.Core;
 
 namespace AgentHarness.Tools;
 
-public sealed class ReadFileTool(string baseDirectory) : ITool
+public sealed class ReadFileTool(string baseDirectory) : WorkspaceTool(baseDirectory)
 {
-    public ToolDefinition Definition { get; } = new(
+    public override ToolDefinition Definition { get; } = new(
         Name: "read_file",
         Description: "Legge il contenuto di un file di testo.",
         ArgumentsJsonSchema: """
@@ -18,14 +18,14 @@ public sealed class ReadFileTool(string baseDirectory) : ITool
             }
             """);
 
-    public async Task<string> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
+    public override async Task<string> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {
         if (!arguments.TryGetProperty("path", out var pathElement) || pathElement.GetString() is not { Length: > 0 } path)
         {
             return "Error: argomento 'path' mancante o non valido.";
         }
 
-        var fullPath = Path.IsPathRooted(path) ? path : Path.Combine(baseDirectory, path);
+        var fullPath = ResolvePath(path);
 
         if (!File.Exists(fullPath))
         {
