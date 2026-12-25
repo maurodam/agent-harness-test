@@ -9,6 +9,9 @@ var promptArgs = args.Where(arg => arg != "--tools").ToArray();
 
 var host = Environment.GetEnvironmentVariable("OLLAMA_HOST") ?? "http://localhost:11434/";
 var model = Environment.GetEnvironmentVariable("OLLAMA_MODEL") ?? "llama3.2";
+var maxIterations = int.TryParse(Environment.GetEnvironmentVariable("AGENT_MAX_ITERATIONS"), out var parsedMaxIterations)
+    ? parsedMaxIterations
+    : 10;
 
 var prompt = promptArgs.Length > 0 ? string.Join(' ', promptArgs) : ReadPromptFromConsole();
 if (string.IsNullOrWhiteSpace(prompt))
@@ -61,6 +64,11 @@ catch (ModelProviderException ex)
     Console.Error.WriteLine($"Errore del provider: {ex.Message}");
     return 2;
 }
+catch (AgentRuntimeException ex)
+{
+    Console.Error.WriteLine($"Errore del runtime: {ex.Message}");
+    return 5;
+}
 catch (HttpRequestException ex)
 {
     Console.Error.WriteLine($"Errore di rete verso {host}: {ex.Message}. Verifica che Ollama sia in esecuzione.");
@@ -76,27 +84,31 @@ async Task<int> RunWithToolsAsync(IModelProvider provider, string userPrompt)
 {
     var registry = new ToolRegistry();
     registry.Register(new ReadFileTool(Directory.GetCurrentDirectory()));
-    var executor = new ToolExecutor(registry);
+    var runtime = new AgentRuntime(provider, registry);
 
     logger.LogInformation("Tool registrati: {Tools}", string.Join(", ", registry.GetTools().Select(tool => tool.Name)));
 
-    var response = await provider.ChatAsync(
-        [new ChatMessage(ChatRoles.User, userPrompt)],
-        registry.GetTools());
+    var result = await runtime.RunAsync(userPrompt, maxIterations: maxIterations);
 
-    if (response.ToolCalls.Count == 0)
+    foreach (var message in result.Messages)
     {
-        Console.WriteLine(response.Content);
-        return 0;
+        if (message.Role == ChatRoles.Assistant && message.ToolCalls is { Count: > 0 })
+        {
+            foreach (var call in message.ToolCalls)
+            {
+                Console.WriteLine($"[tool-call] {call.Name} {call.Arguments.GetRawText()}");
+            }
+        }
+        else if (message.Role == ChatRoles.Tool)
+        {
+            Console.WriteLine($"[tool-result] {message.Content}");
+        }
     }
 
-    foreach (var call in response.ToolCalls)
-    {
-        Console.WriteLine($"[tool-call] {call.Name} {call.Arguments.GetRawText()}");
-        var result = await executor.ExecuteAsync(call);
-        Console.WriteLine($"[tool-result] {result}");
-    }
-
+    Console.WriteLine();
+    Console.WriteLine(result.Content);
+    Console.WriteLine();
+    Console.WriteLine($"[loop] iterazioni={result.Iterations}");
     return 0;
 }
 

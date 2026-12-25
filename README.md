@@ -35,7 +35,7 @@ AgentHarness/
 
 1. **Comunicazione con il modello** ✅ (vedi `docs/lab01.md`)
 2. **Tool calling** ✅ (`ToolRegistry` + `ReadFileTool`, vedi `docs/lab02.md`)
-3. Agent loop (iterazioni multiple fino al completamento)
+3. **Agent loop** ✅ (iterazioni multiple fino al completamento, vedi `docs/lab03.md`)
 4. Strumenti di sviluppo (read/search/write file nel workspace)
 5. Permessi e sicurezza (workspace restrict, approvazioni umane, protezioni)
 6. Contesto e persistenza (`ContextManager`, `StateManager`)
@@ -91,3 +91,14 @@ LOG_LEVEL=Debug dotnet run --project src/AgentHarness.Cli -- --tools "leggi READ
 ```
 
 Dettagli: [docs/lab02.md](docs/lab02.md).
+
+## Laboratorio 3 — Agent loop
+
+`AgentRuntime`: il modello può richiedere più operazioni consecutive; i risultati dei tool vengono ritrasmessi come messaggi `role: "tool"` fino alla risposta finale.
+
+```bash
+LOG_LEVEL=Debug dotnet run --project src/AgentHarness.Cli -- --tools "leggi README.md e resumilo"
+AGENT_MAX_ITERATIONS=1 dotnet run --project src/AgentHarness.Cli -- --tools "leggi README.md"  # verifica del limite
+```
+
+Dettagli: [docs/lab03.md](docs/lab03.md).

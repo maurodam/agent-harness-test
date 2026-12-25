@@ -27,9 +27,7 @@ public sealed class OllamaModelProvider(
         {
             Model = options.Model,
             Stream = false,
-            Messages = messages
-                .Select(message => new OllamaMessageDto { Role = message.Role, Content = message.Content })
-                .ToList(),
+            Messages = messages.Select(ToOllamaMessage).ToList(),
             Tools = tools is { Count: > 0 }
                 ? tools.Select(ToOllamaTool).ToList()
                 : null
@@ -65,6 +63,22 @@ public sealed class OllamaModelProvider(
                 .ToList() ?? []
         };
     }
+
+    private static OllamaMessageDto ToOllamaMessage(ChatMessage message) => new()
+    {
+        Role = message.Role,
+        Content = message.Content,
+        ToolCalls = message.ToolCalls?
+            .Select(call => new OllamaToolCallDto
+            {
+                Function = new OllamaToolCallFunctionDto
+                {
+                    Name = call.Name,
+                    Arguments = call.Arguments
+                }
+            })
+            .ToList()
+    };
 
     private static OllamaToolDto ToOllamaTool(ToolDefinition tool) => new()
     {

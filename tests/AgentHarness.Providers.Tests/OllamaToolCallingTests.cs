@@ -54,6 +54,37 @@ public sealed class OllamaToolCallingTests
         Assert.Equal(12, response.CompletionTokens);
     }
 
+    [Fact]
+    public async Task ChatAsync_HistoryWithAssistantToolCallsAndToolResult_SerializesThemBack()
+    {
+        var handler = new FakeHttpMessageHandler(_ => FakeHttpMessageHandler.Json(
+            """{"message":{"role":"assistant","content":"fatto"},"done":true}"""));
+        var provider = CreateProvider(handler);
+
+        var toolCall = new ToolCall("read_file", JsonDocument.Parse("""{"path":"README.md"}""").RootElement.Clone());
+        await provider.ChatAsync(
+        [
+            new ChatMessage(ChatRoles.User, "leggi README.md"),
+            new ChatMessage(ChatRoles.Assistant, "") { ToolCalls = [toolCall] },
+            new ChatMessage(ChatRoles.Tool, "# AgentHarness ...")
+        ]);
+
+        Assert.NotNull(handler.LastRequestBody);
+        using var document = JsonDocument.Parse(handler.LastRequestBody);
+        var messages = document.RootElement.GetProperty("messages");
+        Assert.Equal(3, messages.GetArrayLength());
+
+        var assistant = messages[1];
+        Assert.Equal("assistant", assistant.GetProperty("role").GetString());
+        var calls = assistant.GetProperty("tool_calls");
+        Assert.Equal("read_file", calls[0].GetProperty("function").GetProperty("name").GetString());
+        Assert.Equal("README.md", calls[0].GetProperty("function").GetProperty("arguments").GetProperty("path").GetString());
+
+        var toolMessage = messages[2];
+        Assert.Equal("tool", toolMessage.GetProperty("role").GetString());
+        Assert.Equal("# AgentHarness ...", toolMessage.GetProperty("content").GetString());
+    }
+
     private static OllamaModelProvider CreateProvider(FakeHttpMessageHandler handler)
     {
         var httpClient = new HttpClient(handler) { BaseAddress = new Uri("http://localhost:11434/") };
