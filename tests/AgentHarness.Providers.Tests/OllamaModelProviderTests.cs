@@ -25,6 +25,7 @@ public sealed class OllamaModelProviderTests
         var root = document.RootElement;
         Assert.Equal("llama3.2", root.GetProperty("model").GetString());
         Assert.False(root.GetProperty("stream").GetBoolean());
+        Assert.False(root.TryGetProperty("tools", out _));
 
         var messages = root.GetProperty("messages");
         Assert.Equal(1, messages.GetArrayLength());

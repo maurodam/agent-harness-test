@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AgentHarness.Core\AgentHarness.Core.csproj" />
     <ProjectReference Include="..\AgentHarness.Providers\AgentHarness.Providers.csproj" />
+    <ProjectReference Include="..\AgentHarness.Tools\AgentHarness.Tools.csproj" />
   </ItemGroup>
 
   <ItemGroup>

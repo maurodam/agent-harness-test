@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AgentHarness.Core;
 using Microsoft.Extensions.Logging;
 
@@ -10,9 +11,15 @@ public sealed class OllamaModelProvider(
     OllamaOptions options,
     ILogger<OllamaModelProvider> logger) : IModelProvider
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
 
-    public async Task<ChatResponse> ChatAsync(IReadOnlyList<ChatMessage> messages, CancellationToken cancellationToken = default)
+    public async Task<ChatResponse> ChatAsync(
+        IReadOnlyList<ChatMessage> messages,
+        IReadOnlyList<ToolDefinition>? tools = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(messages);
 
@@ -22,7 +29,10 @@ public sealed class OllamaModelProvider(
             Stream = false,
             Messages = messages
                 .Select(message => new OllamaMessageDto { Role = message.Role, Content = message.Content })
-                .ToList()
+                .ToList(),
+            Tools = tools is { Count: > 0 }
+                ? tools.Select(ToOllamaTool).ToList()
+                : null
         };
 
         var payload = JsonSerializer.Serialize(request, SerializerOptions);
@@ -47,6 +57,22 @@ public sealed class OllamaModelProvider(
         return new ChatResponse(
             chatResponse.Message?.Content ?? string.Empty,
             chatResponse.PromptEvalCount,
-            chatResponse.EvalCount);
+            chatResponse.EvalCount)
+        {
+            ToolCalls = chatResponse.Message?.ToolCalls?
+                .Where(call => call.Function is not null)
+                .Select(call => new ToolCall(call.Function!.Name, call.Function.Arguments))
+                .ToList() ?? []
+        };
     }
+
+    private static OllamaToolDto ToOllamaTool(ToolDefinition tool) => new()
+    {
+        Function = new OllamaToolFunctionDto
+        {
+            Name = tool.Name,
+            Description = tool.Description,
+            Parameters = JsonSerializer.Deserialize<JsonElement>(tool.ArgumentsJsonSchema, SerializerOptions)
+        }
+    };
 }

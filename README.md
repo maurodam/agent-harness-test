@@ -34,7 +34,7 @@ AgentHarness/
 ## Roadmap dei laboratori
 
 1. **Comunicazione con il modello** ✅ (vedi `docs/lab01.md`)
-2. Tool calling (`ToolRegistry` + strumento `ReadFile`)
+2. **Tool calling** ✅ (`ToolRegistry` + `ReadFileTool`, vedi `docs/lab02.md`)
 3. Agent loop (iterazioni multiple fino al completamento)
 4. Strumenti di sviluppo (read/search/write file nel workspace)
 5. Permessi e sicurezza (workspace restrict, approvazioni umane, protezioni)
@@ -80,3 +80,14 @@ LOG_LEVEL=Debug dotnet run --project src/AgentHarness.Cli -- "why is the sky blu
 ```
 
 Dettagli di implementazione, diagrammi ed esempi di output: [docs/lab01.md](docs/lab01.md).
+
+## Laboratorio 2 — Tool calling
+
+`ToolRegistry`, `ToolExecutor` e strumento `ReadFileTool`: il modello può richiedere l'esecuzione di strumenti tramite `tool_calls` nativi.
+
+```bash
+dotnet test AgentHarness.sln
+LOG_LEVEL=Debug dotnet run --project src/AgentHarness.Cli -- --tools "leggi README.md e resumilo"
+```
+
+Dettagli: [docs/lab02.md](docs/lab02.md).
