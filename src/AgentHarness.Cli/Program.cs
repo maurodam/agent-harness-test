@@ -1,0 +1,75 @@
+using AgentHarness.Core;
+using AgentHarness.Providers;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+var host = Environment.GetEnvironmentVariable("OLLAMA_HOST") ?? "http://localhost:11434/";
+var model = Environment.GetEnvironmentVariable("OLLAMA_MODEL") ?? "llama3.2";
+
+var prompt = args.Length > 0 ? string.Join(' ', args) : ReadPromptFromConsole();
+if (string.IsNullOrWhiteSpace(prompt))
+{
+    Console.Error.WriteLine("Usage: dotnet run --project src/AgentHarness.Cli -- \"il tuo prompt\"");
+    return 1;
+}
+
+var logLevel = Enum.TryParse<LogLevel>(Environment.GetEnvironmentVariable("LOG_LEVEL"), ignoreCase: true, out var parsedLogLevel)
+    ? parsedLogLevel
+    : LogLevel.Information;
+
+var services = new ServiceCollection();
+services.AddLogging(builder =>
+{
+    builder.SetMinimumLevel(logLevel);
+    builder.AddSimpleConsole(options => options.SingleLine = true);
+});
+services.AddSingleton(new OllamaOptions { Model = model });
+services.AddHttpClient<IModelProvider, OllamaModelProvider>(client =>
+{
+    client.BaseAddress = new Uri(host);
+    client.Timeout = TimeSpan.FromSeconds(120);
+});
+
+using var serviceProvider = services.BuildServiceProvider();
+var modelProvider = serviceProvider.GetRequiredService<IModelProvider>();
+var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AgentHarness.Cli");
+
+logger.LogInformation("Provider Ollama | Host: {Host} | Model: {Model}", host, model);
+
+try
+{
+    var response = await modelProvider.ChatAsync([new ChatMessage(ChatRoles.User, prompt)]);
+
+    Console.WriteLine(response.Content);
+    Console.WriteLine();
+    Console.WriteLine($"[usage] prompt_tokens={FormatTokenCount(response.PromptTokens)} completion_tokens={FormatTokenCount(response.CompletionTokens)}");
+    return 0;
+}
+catch (ModelProviderException ex)
+{
+    Console.Error.WriteLine($"Errore del provider: {ex.Message}");
+    return 2;
+}
+catch (HttpRequestException ex)
+{
+    Console.Error.WriteLine($"Errore di rete verso {host}: {ex.Message}. Verifica che Ollama sia in esecuzione.");
+    return 3;
+}
+catch (OperationCanceledException)
+{
+    Console.Error.WriteLine("Operazione annullata o in timeout.");
+    return 4;
+}
+
+static string FormatTokenCount(int? value) => value?.ToString() ?? "n/d";
+
+static string ReadPromptFromConsole()
+{
+    if (Console.IsInputRedirected)
+    {
+        return Console.In.ReadToEnd();
+    }
+
+    Console.Write("Prompt: ");
+    return Console.ReadLine() ?? string.Empty;
+}
